@@ -62,6 +62,21 @@ What works fully offline today:
 > Full offline verification including on-chain public key resolution is planned for Protocol v1.0.
 > The current version provides partial offline verification with clear documentation of what requires the API.
 
+## AAE verdict records: use moltrust-verify (Python)
+
+This package does not verify AAE verdict records (AER receipts from
+`moltrust-enforce` or the MolTrust enforce API). Recompute those offline with the
+`moltrust-verify` command from the Python package `moltrust-enforce`:
+
+```bash
+pip install moltrust-enforce
+moltrust-verify --input receipt.json --trust-list trust-list.json
+```
+
+It checks integrity, evidence signatures against your trust list, freshness and
+recomputes the verdict (V1 to V4). The two tools share a name prefix and no code.
+A JavaScript verifier for AAE records is not available.
+
 ## API
 
 ### `new MolTrustVerifier(options?)`
