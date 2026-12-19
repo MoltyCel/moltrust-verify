@@ -9,7 +9,8 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test": "node --test dist/verify.test.js",
+    "test": "node --test dist/verify.test.js dist/ipr-binding.test.js",
+    "test:offline": "node --test --test-skip-pattern=live dist/ipr-binding.test.js",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
