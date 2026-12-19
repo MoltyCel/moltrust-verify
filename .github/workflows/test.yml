@@ -18,5 +18,5 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run build
-      # Offline only: suites named "(live)" talk to Base mainnet and stay local.
+      # Offline only: suites that talk to Base mainnet stay local (npm test).
       - run: npm run test:offline
