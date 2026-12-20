@@ -20,8 +20,14 @@ export interface VerifierOptions {
   rpcUrl?: string;
   /** ERC-8004 IdentityRegistry contract address */
   identityRegistry?: `0x${string}`;
-  /** MolTrust wallet address for calldata anchor lookups */
+  /**
+   * Accept DID-key anchors (resolvePublicKey, verifyCredentialWithKey) only
+   * from this one wallet instead of DID_KEY_ANCHOR_SIGNERS. Ignored if
+   * anchorSigners is set.
+   */
   anchorWallet?: `0x${string}`;
+  /** Accepted DID-key anchor signers. Defaults to DID_KEY_ANCHOR_SIGNERS. */
+  anchorSigners?: readonly { address: `0x${string}`; fromBlock?: number; untilBlock?: number }[];
 }
 
 export interface VerificationResult {
@@ -34,6 +40,16 @@ export interface VerificationResult {
     erc8004Exists: boolean | null;  // null = not an ERC-8004 DID
     jwsPresent: boolean;
     signatureVerified: boolean | null; // null = public key not on-chain (Fall C)
+    /**
+     * verifyCredentialWithKey only: the JWS payload is this credential
+     * (without proof), directly or as the `vc` claim. null = not checked.
+     */
+    payloadBound?: boolean | null;
+    /**
+     * verifyCredentialWithKey only: issuer equals credentialSubject.id, the
+     * DID whose anchored key signed. null = not checked.
+     */
+    issuerIsKeyHolder?: boolean | null;
   };
   limitations: string[];
   checkedAt: string;

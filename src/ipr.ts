@@ -155,7 +155,8 @@ function verifyMerkleProof(
   return hash.toString('hex') === normHex(root);
 }
 
-function signerAccepts(
+/** True if `from` is one of `signers` and `block` lies in its accepted range. */
+export function signerAccepts(
   signers: readonly IprAnchorSigner[],
   from: string | undefined,
   block: number,

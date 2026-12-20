@@ -1,11 +1,22 @@
 import { createPublicClient, http, parseAbi } from 'viem';
 import { base } from 'viem/chains';
+import { IPR_ANCHOR_SIGNERS, signerAccepts } from './ipr.js';
+import type { IprAnchorSigner } from './ipr.js';
 
 const DEFAULT_RPC = 'https://mainnet.base.org';
 const DEFAULT_IDENTITY_REGISTRY = '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432' as `0x${string}`;
 
-// MoltGuard wallet — used for self-send calldata anchoring
-const DEFAULT_ANCHOR_WALLET = '0x380238347e58435f40B4da1F1A045A271D5838F5' as const;
+/**
+ * Wallets allowed to anchor a DID key (`MolTrust/DID/v1/<identifier>/<key>`).
+ * The MolTrust API writes these anchors with the same signer as IPR anchors
+ * (moltrust-api app/chain_keys.py ipr_anchor_signer): 0xD63f…5800 since the
+ * rotation of 2026-10-12, 0x3802…38F5 before block 52527148.
+ */
+export const DID_KEY_ANCHOR_SIGNERS: readonly IprAnchorSigner[] = IPR_ANCHOR_SIGNERS;
+
+const DID_KEY_PREFIX = 'MolTrust/DID/v1/';
+const KEY_HEX = /^[0-9a-f]{64}$/;
+const MOLTRUST_DID = /^did:moltrust:([^:/\s]+)$/;
 
 const IDENTITY_ABI = parseAbi([
   'function ownerOf(uint256 tokenId) view returns (address)',
@@ -104,28 +115,43 @@ export async function verifyDIDAnchor(
 
 /**
  * Resolve an agent's Ed25519 public key from a Base L2 DID anchor TX.
- * Calldata format: "MolTrust/DID/v1/<identifier>/<publicKeyHex>"
+ *
+ * The key is returned only if the TX is a mined self-send from a DID-key
+ * anchor signer (DID_KEY_ANCHOR_SIGNERS, or `signers`) and its calldata is
+ * exactly "MolTrust/DID/v1/<identifier>/<64 lowercase hex>". Anyone can send
+ * such calldata from their own wallet; only the sender makes it MolTrust's.
+ * Up to 1.1.0 the sender was not checked.
  */
 export async function resolvePublicKeyFromChain(
   client: any,
   did: string,
   anchorTx: `0x${string}`,
+  signers: readonly IprAnchorSigner[] = DID_KEY_ANCHOR_SIGNERS,
 ): Promise<string | null> {
-  const identifier = did.split(':').pop();
-  if (!identifier) return null;
+  const m = MOLTRUST_DID.exec(String(did));
+  if (!m) return null;
+  const identifier = m[1];
 
   try {
     const tx = await client.getTransaction({ hash: anchorTx });
+
+    const block = tx?.blockNumber == null ? NaN : Number(tx.blockNumber);
+    if (!Number.isSafeInteger(block) || block <= 0) return null;
+    const from = typeof tx.from === 'string' ? tx.from : undefined;
+    const to = typeof tx.to === 'string' ? tx.to : undefined;
+    if (!from || !to || from.toLowerCase() !== to.toLowerCase()) return null;
+    if (!signerAccepts(signers, from, block)) return null;
+
     const calldata = Buffer.from(
-      (tx.input as string).slice(2),
+      String(tx.input ?? '').replace(/^0x/, ''),
       'hex',
     ).toString('utf8');
 
-    const prefix = `MolTrust/DID/v1/${identifier}/`;
+    const prefix = `${DID_KEY_PREFIX}${identifier}/`;
     if (!calldata.startsWith(prefix)) return null;
 
-    const pubKeyHex = calldata.slice(prefix.length).trim();
-    if (pubKeyHex.length !== 64) return null; // 32 bytes = 64 hex chars
+    const pubKeyHex = calldata.slice(prefix.length);
+    if (!KEY_HEX.test(pubKeyHex)) return null; // 32 bytes, as the API writes it
 
     return pubKeyHex;
   } catch {

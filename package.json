@@ -9,8 +9,8 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test": "node --test dist/verify.test.js dist/ipr.test.js dist/ipr-binding.test.js dist/vc-key-binding.test.js",
-    "test:offline": "MOLTRUST_OFFLINE=1 node --test dist/ipr-binding.test.js dist/ipr.test.js dist/vc-key-binding.test.js",
+    "test": "node --test dist/verify.test.js dist/ipr.test.js dist/ipr-binding.test.js dist/vc-key-binding.test.js dist/vc-key.test.js",
+    "test:offline": "MOLTRUST_OFFLINE=1 node --test dist/ipr-binding.test.js dist/ipr.test.js dist/vc-key-binding.test.js dist/vc-key.test.js",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
