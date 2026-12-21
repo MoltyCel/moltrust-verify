@@ -5,6 +5,7 @@ import type {
   ERC8004AgentInfo,
 } from './types.js';
 import { createBaseClient, resolveERC8004Agent, verifySkillAnchor, verifyDIDAnchor, resolvePublicKeyFromChain } from './chain.js';
+import type { IprAnchorSigner } from './ipr.js';
 import { verifyCredential, verifyCredentialWithKey, checkExpiry, computeVCHash, extractDID } from './verifier.js';
 import { verifyOutput } from './ipr.js';
 import type { VerifyOutputOptions, VerifyOutputResult, MerkleProof } from './ipr.js';
@@ -12,10 +13,14 @@ import type { VerifyOutputOptions, VerifyOutputResult, MerkleProof } from './ipr
 export class MolTrustVerifier {
   private client: any;
   private identityRegistry?: `0x${string}`;
+  private keyAnchorSigners?: readonly IprAnchorSigner[];
 
   constructor(options: VerifierOptions = {}) {
     this.client = createBaseClient(options.rpcUrl);
     this.identityRegistry = options.identityRegistry;
+    // undefined -> DID_KEY_ANCHOR_SIGNERS (chain.ts)
+    this.keyAnchorSigners = options.anchorSigners
+      ?? (options.anchorWallet ? [{ address: options.anchorWallet }] : undefined);
   }
 
   /**
@@ -30,13 +35,15 @@ export class MolTrustVerifier {
 
   /**
    * Verify a VC with full Ed25519 signature check using on-chain public key.
-   * Requires the DID anchor TX that contains the public key.
+   * Requires the DID anchor TX that contains the public key; it must be a
+   * self-send from a MolTrust DID-key anchor signer. The JWS must be made
+   * over this credential (without proof), and issuer must be the subject DID.
    */
   async verifyCredentialWithKey(
     vc: VerifiableCredential,
     anchorTx: `0x${string}`,
   ): Promise<VerificationResult> {
-    return verifyCredentialWithKey(vc, anchorTx, this.client);
+    return verifyCredentialWithKey(vc, anchorTx, this.client, this.keyAnchorSigners);
   }
 
   /**
@@ -49,13 +56,14 @@ export class MolTrustVerifier {
 
   /**
    * Resolve an agent's Ed25519 public key from a Base L2 DID anchor TX.
-   * Returns 64-char hex string or null.
+   * Returns 64-char hex string, or null unless the TX is a self-send from a
+   * MolTrust DID-key anchor signer carrying a key for this DID.
    */
   async resolvePublicKey(
     did: string,
     anchorTx: `0x${string}`,
   ): Promise<string | null> {
-    return resolvePublicKeyFromChain(this.client, did, anchorTx);
+    return resolvePublicKeyFromChain(this.client, did, anchorTx, this.keyAnchorSigners);
   }
 
   /**
@@ -117,3 +125,4 @@ export type {
 } from './ipr.js';
 
 export { IPR_ANCHOR_SIGNERS, computeIprLeaf } from './ipr.js';
+export { DID_KEY_ANCHOR_SIGNERS } from './chain.js';

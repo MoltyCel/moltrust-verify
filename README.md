@@ -44,7 +44,8 @@ verifier.extractDID(vc);     // 'did:moltrust:...'
 | ERC-8004 agent existence | On-chain | IdentityRegistry.ownerOf() |
 | DID anchor TX existence | On-chain | Base L2 TX lookup |
 | Skill VC anchor | On-chain | Calldata: `MolTrust/SkillVC/1 SHA256:<hash>` |
-| Ed25519 signature | Not yet | Public key not on-chain (Protocol v0.5) |
+| Ed25519 signature (`verifyCredential`) | Not yet | Public key not on-chain (Protocol v0.5) |
+| Ed25519 signature (`verifyCredentialWithKey`) | On-chain key | Key from a MolTrust DID-key anchor TX (self-send by a MolTrust signer); JWS over the credential; issuer = subject |
 | Revocation status | Not yet | Not on-chain (Protocol v0.5) |
 | Trust score | By design not | Behavioral data stays off-chain |
 
