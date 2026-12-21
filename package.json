@@ -1,6 +1,6 @@
 {
   "name": "@moltrust/verify",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Offline W3C VC + IPR verification against Base L2 — no MolTrust API required",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -9,7 +9,8 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test": "node --test dist/verify.test.js",
+    "test": "node --test dist/verify.test.js dist/ipr.test.js dist/ipr-binding.test.js",
+    "test:offline": "MOLTRUST_OFFLINE=1 node --test dist/ipr-binding.test.js dist/ipr.test.js",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

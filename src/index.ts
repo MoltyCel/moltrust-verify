@@ -113,4 +113,7 @@ export type {
   VerifyOutputOptions,
   VerifyOutputResult,
   MerkleProof,
+  IprAnchorSigner,
 } from './ipr.js';
+
+export { IPR_ANCHOR_SIGNERS, computeIprLeaf } from './ipr.js';
