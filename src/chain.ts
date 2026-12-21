@@ -75,9 +75,14 @@ export async function verifyTxCalldata(
   txHash: `0x${string}`,
   expectedContent: string
 ): Promise<{ verified: boolean; blockNumber: bigint | null }> {
+  if (!expectedContent) return { verified: false, blockNumber: null };
   try {
     const tx = await client.getTransaction({ hash: txHash });
-    const calldata = Buffer.from(tx.input.slice(2), 'hex').toString('utf8');
+    // Pending TXs anchor nothing (up to 1.1.0 they did).
+    if (tx?.blockNumber === null || tx?.blockNumber === undefined) {
+      return { verified: false, blockNumber: null };
+    }
+    const calldata = Buffer.from(String(tx.input ?? '').replace(/^0x/, ''), 'hex').toString('utf8');
 
     // Check if calldata contains the expected content
     const verified = calldata.includes(expectedContent);
