@@ -1,7 +1,7 @@
 import { createHash, verify as cryptoVerify, createPublicKey } from 'node:crypto';
 
 import type { VerifiableCredential, VerificationResult } from './types.js';
-import { verifyTxCalldata, verifyDIDAnchor, resolveERC8004Agent, resolvePublicKeyFromChain } from './chain.js';
+import { verifyTxCalldata, resolveERC8004Agent, resolvePublicKeyFromChain } from './chain.js';
 import type { IprAnchorSigner } from './ipr.js';
 
 /** Check if a VC has expired */
@@ -15,11 +15,19 @@ export function checkIssuanceDate(vc: VerifiableCredential): boolean {
   return new Date(vc.issuanceDate) <= new Date();
 }
 
-/** Compute SHA-256 hash of the credential (excluding proof) */
+/**
+ * SHA-256 (hex) of the credential without its proof, over JSON with object
+ * keys sorted at every level (canonicalJson). Every field counts, nested ones
+ * included; key order does not.
+ *
+ * Up to 1.1.0 the top-level key list was passed to JSON.stringify as a
+ * replacer, which filters nested objects by the same list: claims in
+ * credentialSubject and fields of an issuer object other than `id` were not
+ * hashed. Hashes computed by 1.1.0 differ from these.
+ */
 export function computeVCHash(vc: VerifiableCredential): string {
-  const { proof, ...vcWithoutProof } = vc;
-  const canonical = JSON.stringify(vcWithoutProof, Object.keys(vcWithoutProof).sort());
-  return createHash('sha256').update(canonical).digest('hex');
+  const { proof: _proof, ...vcWithoutProof } = vc;
+  return createHash('sha256').update(canonicalJson(vcWithoutProof)).digest('hex');
 }
 
 /** Extract DID from credential subject */
@@ -201,10 +209,13 @@ export function extractERC8004AgentId(vc: VerifiableCredential): number | null {
  * Verify a VC with maximum offline capability.
  *
  * What can be verified on-chain (without MolTrust API):
- * - VC hash integrity against anchor TX calldata
+ * - VC hash integrity: a mined anchor TX whose calldata carries
+ *   computeVCHash(vc) (checks.hashAnchored); any other TX gives false
  * - Expiry and issuance date
  * - ERC-8004 agent existence on Base IdentityRegistry
- * - Anchor TX existence on Base L2
+ *
+ * Up to 1.1.0 any mined TX gave hashAnchored: true (DID-anchor fallback),
+ * and computeVCHash ignored nested fields.
  *
  * What CANNOT be verified offline (Protocol v0.5 limitation):
  * - Ed25519 signature (public key not on-chain)
@@ -232,23 +243,20 @@ export async function verifyCredential(
     'Ed25519 public key not on-chain in Protocol v0.5 — signature verification requires MolTrust API (/vc/verify-binding)'
   );
 
-  // 4. Hash anchor check (if TX hash provided)
+  // 4. Hash anchor check (if TX hash provided). Only a mined TX whose calldata
+  //    carries this credential's hash anchors it. A TX that merely exists
+  //    (up to 1.1.0 the DID-anchor fallback) says nothing about the credential.
   let hashAnchored: boolean | null = null;
   if (anchorTxHash) {
     const vcHash = computeVCHash(vc);
-    // Try skill VC anchor format first
-    const skillResult = await verifyTxCalldata(client, anchorTxHash, vcHash);
-    if (skillResult.verified) {
-      hashAnchored = true;
+    const anchorResult = await verifyTxCalldata(client, anchorTxHash, vcHash);
+    hashAnchored = anchorResult.verified;
+    if (hashAnchored) {
+      limitations.push(
+        'Anchor sender not checked — the anchor shows that this hash was published at that block, not who issued the credential'
+      );
     } else {
-      // Try DID anchor (TX exists on chain)
-      const didResult = await verifyDIDAnchor(client, anchorTxHash, did);
-      hashAnchored = didResult.verified;
-      if (hashAnchored) {
-        limitations.push(
-          'DID anchor TX exists on Base but calldata is SHA256(did:timestamp) — cannot reverse-verify DID binding from TX alone'
-        );
-      }
+      limitations.push('Anchor TX is not mined or its calldata does not carry this credential\'s hash');
     }
   } else {
     hashAnchored = null;

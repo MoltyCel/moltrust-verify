@@ -31,7 +31,7 @@ const anchor = await verifier.verifySkillAnchor('0xtxhash', 'sha256:abc...');
 
 // Pure offline checks (no RPC needed)
 verifier.isExpired(vc);      // boolean
-verifier.computeHash(vc);    // SHA-256 hex string
+verifier.computeHash(vc);    // SHA-256 hex, keys sorted at every level, proof excluded
 verifier.extractDID(vc);     // 'did:moltrust:...'
 ```
 
@@ -40,9 +40,9 @@ verifier.extractDID(vc);     // 'did:moltrust:...'
 | Check | Status | Method |
 |---|---|---|
 | Expiry / issuance date | Always offline | Date comparison |
-| VC hash integrity | On-chain | TX calldata vs SHA-256 |
+| VC hash integrity | On-chain | Mined TX whose calldata carries `computeHash(vc)`; sender not checked |
 | ERC-8004 agent existence | On-chain | IdentityRegistry.ownerOf() |
-| DID anchor TX existence | On-chain | Base L2 TX lookup |
+| DID anchor TX existence (`verifyDIDAnchor`) | On-chain | Base L2 TX lookup; existence only, not bound to the DID |
 | Skill VC anchor | On-chain | Calldata: `MolTrust/SkillVC/1 SHA256:<hash>` |
 | Ed25519 signature (`verifyCredential`) | Not yet | Public key not on-chain (Protocol v0.5) |
 | Ed25519 signature (`verifyCredentialWithKey`) | On-chain key | Key from a MolTrust DID-key anchor TX (self-send by a MolTrust signer); JWS over the credential; issuer = subject |
@@ -56,9 +56,9 @@ This means **full signature verification still requires the MolTrust API** (via 
 
 What works fully offline today:
 - VC expiry and issuance date checks
-- VC hash integrity against on-chain anchor TX calldata
+- VC hash integrity against on-chain anchor TX calldata (who sent the anchor is not checked)
 - ERC-8004 agent existence on Base IdentityRegistry
-- Anchor TX existence on Base L2
+- Anchor TX existence on Base L2 (`verifyDIDAnchor`; does not bind the TX to a DID)
 
 > Full offline verification including on-chain public key resolution is planned for Protocol v1.0.
 > The current version provides partial offline verification with clear documentation of what requires the API.
@@ -97,7 +97,7 @@ Returns `VerificationResult`:
   method: 'onchain' | 'partial-onchain';
   checks: {
     notExpired: boolean;
-    hashAnchored: boolean | null;
+    hashAnchored: boolean | null;      // null = no anchor TX given; true only if the TX carries computeHash(vc)
     erc8004Exists: boolean | null;
     jwsPresent: boolean;
     signatureVerified: boolean | null; // null = not possible offline

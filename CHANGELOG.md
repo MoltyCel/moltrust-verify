@@ -18,8 +18,33 @@
   verify, with `method: 'onchain'` and no limitation. An anchor TX without a
   resolvable key returned `valid: true` (`partial-onchain`). Upgrade if you
   call `verifyCredentialWithKey` or `resolvePublicKey`.
+- `verifyCredential` no longer reports `hashAnchored: true` for a TX that does
+  not carry the credential's hash. Up to 1.1.0, when the calldata did not
+  match, it fell back to `verifyDIDAnchor`, which only checks that the TX is
+  mined, so any mined TX gave `hashAnchored: true` and `valid: true`. A pending
+  TX carrying the hash also counted. Upgrade if you call `verifyCredential`
+  with an anchor TX.
+- `computeVCHash` (`MolTrustVerifier.computeHash`) now covers nested fields.
+  Up to 1.1.0 it passed the top-level key list to `JSON.stringify` as a
+  replacer, which also filters every nested object: claims in
+  `credentialSubject` and fields of an `issuer` object other than `id` were
+  not hashed. Two credentials differing only in, say, `trustScore` had the
+  same hash, so an anchor of one also anchored the other.
 
 ### Changed
+
+- `computeVCHash` is SHA-256 over the credential without `proof` as JSON with
+  object keys sorted at every level (no whitespace, `undefined` fields
+  omitted). **Hashes differ from 1.1.0 for every credential**; a hash anchored
+  with 1.1.0 no longer matches. MolTrust's own credential anchors
+  (`MolTrust/VC/v1/<merkle root>`) never used this hash and are not affected.
+- `verifyCredential` sets `hashAnchored` from the calldata check alone:
+  `true` only for a mined TX whose calldata carries `computeVCHash(vc)`,
+  otherwise `false` with a limitation. The anchor sender is not checked; a
+  matching anchor shows that the hash was published at that block, not who
+  issued the credential, and the result says so in `limitations`.
+- `verifyTxCalldata` and `verifySkillAnchor` return `verified: false` for a
+  pending TX and for empty expected content.
 
 - `verifyOutput` recomputes the leaf as
   `sha256(outputHash|agentDid|producedAt|confidence)`, the rule the MolTrust
