@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1
+
+### Changed
+
+- `isExpired`, `verifyCredential` and `verifyCredentialWithKey` read the
+  validity period from `validFrom` and `validUntil` (W3C VCDM v2). The v1 names
+  `issuanceDate` and `expirationDate` are read when the v2 name is absent.
+- A date that is present and cannot be read fails the check. This includes
+  `null` and the empty string. A credential without an end date does not
+  expire, as before; one without a start date is not valid, as before.
+- Type `VerifiableCredential`: `validFrom` and `validUntil` added,
+  `issuanceDate` is now optional. Code that reads `issuanceDate` from this type
+  as a `string` has to handle `undefined`.
+
 ## 1.2.0
 
 ### Security

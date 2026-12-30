@@ -4,15 +4,29 @@ import type { VerifiableCredential, VerificationResult } from './types.js';
 import { verifyTxCalldata, resolveERC8004Agent, resolvePublicKeyFromChain } from './chain.js';
 import type { IprAnchorSigner } from './ipr.js';
 
-/** Check if a VC has expired */
-export function checkExpiry(vc: VerifiableCredential): boolean {
-  if (!vc.expirationDate) return true; // no expiry = valid
-  return new Date(vc.expirationDate) > new Date();
+/** Milliseconds since epoch, or NaN (every comparison false) if unreadable. */
+function readDate(value: unknown): number {
+  return typeof value === 'string' ? Date.parse(value) : NaN;
 }
 
-/** Check if a VC's issuance date is not in the future */
+/**
+ * True if the VC has not expired. The end is validUntil (VCDM v2) or, if that
+ * is absent, expirationDate (v1). No end date = does not expire. An end date
+ * that is present and cannot be read fails the check.
+ */
+export function checkExpiry(vc: VerifiableCredential): boolean {
+  const end: unknown = vc.validUntil !== undefined ? vc.validUntil : vc.expirationDate;
+  if (end === undefined) return true;
+  return readDate(end) > Date.now();
+}
+
+/**
+ * True if the VC's validity has begun. The start is validFrom (VCDM v2) or, if
+ * that is absent, issuanceDate (v1). A missing or unreadable start fails.
+ */
 export function checkIssuanceDate(vc: VerifiableCredential): boolean {
-  return new Date(vc.issuanceDate) <= new Date();
+  const start: unknown = vc.validFrom !== undefined ? vc.validFrom : vc.issuanceDate;
+  return readDate(start) <= Date.now();
 }
 
 /**
