@@ -3,7 +3,13 @@ export interface VerifiableCredential {
   '@context': string[];
   type: string[];
   issuer: string | { id: string; name?: string };
-  issuanceDate: string;
+  /** Start of validity, VCDM v2. Takes precedence over issuanceDate. */
+  validFrom?: string;
+  /** End of validity, VCDM v2. Takes precedence over expirationDate. */
+  validUntil?: string;
+  /** Start of validity, VCDM v1. Read if validFrom is absent. */
+  issuanceDate?: string;
+  /** End of validity, VCDM v1. Read if validUntil is absent. */
   expirationDate?: string;
   credentialSubject: Record<string, any>;
   proof?: {
