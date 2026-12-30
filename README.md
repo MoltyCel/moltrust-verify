@@ -1,12 +1,25 @@
-# @moltrust/verify
+# @moltrust/verify: check an agent's credential without trusting our server
 
-Offline W3C Verifiable Credential verification against Base L2 — **no MolTrust API required**.
-
-## Install
+Check a W3C Verifiable Credential of an AI agent against the Base blockchain from your own process, with no call to the MolTrust API.
 
 ```bash
 npm install @moltrust/verify
 ```
+
+```js
+const { MolTrustVerifier } = require('@moltrust/verify');
+
+(async () => {
+  const verifier = new MolTrustVerifier();
+  const vc = { issuer: 'did:moltrust:example', credentialSubject: { id: 'did:moltrust:agent' },
+               issuanceDate: '2026-01-01T00:00:00Z', expirationDate: '2026-06-01T00:00:00Z' };
+  console.log('expired:', verifier.isExpired(vc));
+  console.log('hash:', verifier.computeHash(vc));
+  console.log(await verifier.resolveERC8004(33553)); // reads Base mainnet
+})();
+```
+
+The hash is what an anchor transaction on Base carries; pass its transaction id to `verifyCredential` to compare the two. Full signature verification needs the issuer key, see the table of checks below.
 
 ## Usage
 
@@ -39,7 +52,7 @@ verifier.extractDID(vc);     // 'did:moltrust:...'
 
 | Check | Status | Method |
 |---|---|---|
-| Expiry / issuance date | Always offline | Date comparison |
+| Validity period | Always offline | Date comparison: `validFrom` / `validUntil`, else `issuanceDate` / `expirationDate` |
 | VC hash integrity | On-chain | Mined TX whose calldata carries `computeHash(vc)`; sender not checked |
 | ERC-8004 agent existence | On-chain | IdentityRegistry.ownerOf() |
 | DID anchor TX existence (`verifyDIDAnchor`) | On-chain | Base L2 TX lookup; existence only, not bound to the DID |
@@ -55,7 +68,7 @@ Agent Ed25519 public keys are stored in the MolTrust database, not on-chain.
 This means **full signature verification still requires the MolTrust API** (via `/vc/verify-binding`).
 
 What works fully offline today:
-- VC expiry and issuance date checks
+- VC validity period checks
 - VC hash integrity against on-chain anchor TX calldata (who sent the anchor is not checked)
 - ERC-8004 agent existence on Base IdentityRegistry
 - Anchor TX existence on Base L2 (`verifyDIDAnchor`; does not bind the TX to a DID)
