@@ -1,7 +1,7 @@
 {
   "name": "@moltrust/verify",
   "version": "1.2.1",
-  "description": "Offline W3C VC + IPR verification against Base L2 — no MolTrust API required",
+  "description": "Verify W3C credentials of AI agents without calling the MolTrust API: expiry, hash anchored on Base, ERC-8004 agent lookup",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -26,12 +26,14 @@
   },
   "license": "MIT",
   "keywords": [
-    "moltrust",
-    "verify",
-    "offline",
-    "base-l2",
     "verifiable-credentials",
+    "credential-verification",
+    "offline-verification",
+    "ai-agent",
+    "agent-identity",
+    "erc-8004",
     "w3c-did",
-    "erc-8004"
+    "base-l2",
+    "moltrust"
   ]
 }

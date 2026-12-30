@@ -13,6 +13,7 @@
 - Type `VerifiableCredential`: `validFrom` and `validUntil` added,
   `issuanceDate` is now optional. Code that reads `issuanceDate` from this type
   as a `string` has to handle `undefined`.
+- README opening, npm description and keywords rewritten. No change in behaviour.
 
 ## 1.2.0
 
