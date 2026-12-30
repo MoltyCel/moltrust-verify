@@ -117,6 +117,6 @@ describe('validity period (VCDM v2 names, v1 fallback)', () => {
 
   test('the limitation names both ways to check the signature', async () => {
     const { limitations } = await verifier.verifyCredential(credential(V2, { validFrom: PAST }));
-    assert.ok(limitations.some((l) => l.includes('verifyCredentialWithKey') && l.includes('/vc/verify-binding')));
+    assert.ok(limitations.some((l) => l.includes('verifyCredentialWithKey') && l.includes('/credentials/verify')));
   });
 });
