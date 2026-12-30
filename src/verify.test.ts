@@ -97,11 +97,11 @@ describe('MolTrustVerifier — on-chain verification', () => {
     assert.strictEqual(result.checks.notExpired, false);
   });
 
-  test('signatureVerified is null (Fall C — public key not on-chain)', async () => {
+  test('signatureVerified is null, and a limitation says so', async () => {
     const vc = makeVC();
     const result = await verifier.verifyCredential(vc);
     assert.strictEqual(result.checks.signatureVerified, null);
-    assert.ok(result.limitations.some(l => l.includes('public key not on-chain')));
+    assert.ok(result.limitations.some(l => l.startsWith('Signature not checked by verifyCredential')));
   });
 
   test('verifySkillAnchor against real Base TX', async () => {
