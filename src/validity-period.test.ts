@@ -9,7 +9,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { MolTrustVerifier } from './index.js';
+import { verifyCredentialWithKey } from './verifier.js';
 import type { VerifiableCredential } from './types.js';
+
+// A host far from UTC (+14h): a date without a time zone must not be read as local time.
+process.env.TZ = 'Pacific/Kiritimati';
 
 const verifier = new MolTrustVerifier({ rpcUrl: 'http://127.0.0.1:9' });
 
@@ -18,6 +22,7 @@ const at = (ms: number) => new Date(Date.now() + ms).toISOString();
 const PAST = at(-DAY);
 const LONG_PAST = at(-30 * DAY);
 const FUTURE = at(7 * DAY);
+const bare = (ms: number) => at(ms).slice(0, 19); // no time zone
 
 const V1 = 'https://www.w3.org/2018/credentials/v1';
 const V2 = 'https://www.w3.org/ns/credentials/v2';
@@ -53,6 +58,15 @@ const cases: [string, VerifiableCredential, boolean, boolean][] = [
   ['v1, issuanceDate in the future', credential(V1, { issuanceDate: FUTURE }), false, false],
   ['v1, expirationDate unreadable', credential(V1, { issuanceDate: PAST, expirationDate: 'not a date' }), true, false],
   ['no start date at all', credential(V2, { validUntil: FUTURE }), false, false],
+  ['end in 3h without time zone is UTC', credential(V2, { validFrom: PAST, validUntil: bare(DAY / 8) }), false, true],
+  ['end 3h ago without time zone is UTC', credential(V2, { validFrom: LONG_PAST, validUntil: bare(-DAY / 8) }), true, false],
+  ['end with +0000 and a space', credential(V2, { validFrom: PAST, validUntil: at(DAY).replace('T', ' ').replace('Z', '+0000') }), false, true],
+  ['end as date only', credential(V2, { validFrom: PAST, validUntil: at(7 * DAY).slice(0, 10) }), false, true],
+  ['end "1/1/2099" is not a date', credential(V2, { validFrom: PAST, validUntil: '1/1/2099' }), true, false],
+  ['end with leading text is not a date', credential(V2, { validFrom: PAST, validUntil: 'foo 2099-01-01' }), true, false],
+  ['end as a year only', credential(V2, { validFrom: PAST, validUntil: '2099' }), true, false],
+  ['end as a number', credential(V2, { validFrom: PAST, validUntil: Date.now() + DAY }), true, false],
+  ['validUntil null does not fall back', credential(V2, { validFrom: PAST, validUntil: null, expirationDate: FUTURE }), true, false],
 ];
 
 describe('validity period (VCDM v2 names, v1 fallback)', () => {
@@ -62,6 +76,10 @@ describe('validity period (VCDM v2 names, v1 fallback)', () => {
       const result = await verifier.verifyCredential(vc);
       assert.strictEqual(result.valid, valid);
       assert.strictEqual(result.checks.notExpired, valid);
+      // The signature path applies the same period, with or without a resolvable key.
+      const noTx = { getTransaction: async () => null };
+      const signed = await verifyCredentialWithKey(vc, '0x00', noTx);
+      assert.strictEqual(signed.checks.notExpired, valid);
     });
   }
 });
