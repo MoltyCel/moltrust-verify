@@ -10,9 +10,12 @@
 - A date that is present and cannot be read fails the check. This includes
   `null` and the empty string. A credential without an end date does not
   expire, as before; one without a start date is not valid, as before.
-- Type `VerifiableCredential`: `validFrom` and `validUntil` added,
-  `issuanceDate` is now optional. Code that reads `issuanceDate` from this type
-  as a `string` has to handle `undefined`.
+- Dates are read as ISO 8601 only. Other text that `Date.parse` accepts, such
+  as `1/1/2099`, now fails the check. A time without a time zone is read as
+  UTC; 1.2.0 read it as the host's local time.
+- Type `VerifiableCredential`: `validFrom` and `validUntil` added.
+  `issuanceDate` stays a `string`, so code written for 1.2.0 still compiles. A
+  VCDM v2 credential may not have it at runtime.
 - README opening, npm description and keywords rewritten. No change in behaviour.
 
 ## 1.2.0

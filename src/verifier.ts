@@ -4,9 +4,20 @@ import type { VerifiableCredential, VerificationResult } from './types.js';
 import { verifyTxCalldata, resolveERC8004Agent, resolvePublicKeyFromChain } from './chain.js';
 import type { IprAnchorSigner } from './ipr.js';
 
-/** Milliseconds since epoch, or NaN (every comparison false) if unreadable. */
+// ISO 8601 date or date-time; group 1 is the time, group 2 the time zone.
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}([Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?([Zz]|[+-]\d{2}:?\d{2})?)?$/;
+
+/**
+ * Milliseconds since epoch, or NaN (every comparison false) if unreadable.
+ * Only ISO 8601 is read. A time without a zone is UTC: Date.parse would take
+ * the host's local time, and the verdict would differ from host to host.
+ */
 function readDate(value: unknown): number {
-  return typeof value === 'string' ? Date.parse(value) : NaN;
+  if (typeof value !== 'string') return NaN;
+  const match = ISO_DATE.exec(value);
+  if (!match) return NaN;
+  const iso = value.replace(' ', 'T').toUpperCase();
+  return Date.parse(match[1] && !match[2] ? `${iso}Z` : iso);
 }
 
 /**

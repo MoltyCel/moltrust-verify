@@ -30,7 +30,7 @@ const verifier = new MolTrustVerifier({
   rpcUrl: 'https://mainnet.base.org', // no MolTrust API call
 });
 
-// Verify a credential offline
+// Verify a credential with no MolTrust API call (reads Base)
 const result = await verifier.verifyCredential(vc, '0xanchorTxHash...');
 // { valid: true, method: 'onchain', checks: {...}, limitations: [...] }
 
@@ -52,7 +52,7 @@ verifier.extractDID(vc);     // 'did:moltrust:...'
 
 | Check | Status | Method |
 |---|---|---|
-| Validity period | Always offline | Date comparison: `validFrom` / `validUntil`, else `issuanceDate` / `expirationDate` |
+| Validity period | Always offline | Date comparison: `validFrom` / `validUntil`, else `issuanceDate` / `expirationDate`. ISO 8601 only; no time zone means UTC |
 | VC hash integrity | On-chain | Mined TX whose calldata carries `computeHash(vc)`; sender not checked |
 | ERC-8004 agent existence | On-chain | IdentityRegistry.ownerOf() |
 | DID anchor TX existence (`verifyDIDAnchor`) | On-chain | Base L2 TX lookup; existence only, not bound to the DID |
@@ -64,17 +64,17 @@ verifier.extractDID(vc);     // 'did:moltrust:...'
 
 ## Honest limitations (Protocol v0.5)
 
-Agent Ed25519 public keys are stored in the MolTrust database, not on-chain.
-This means **full signature verification still requires the MolTrust API** (via `/vc/verify-binding`).
+An agent's Ed25519 public key is on Base only if MolTrust has anchored it there.
+`verifyCredential` does not check a signature; use the MolTrust API (`/vc/verify-binding`) for that.
+`verifyCredentialWithKey` checks it without the API when the key is anchored and the issuer is the subject.
 
-What works fully offline today:
+What works without the MolTrust API (the chain checks read Base over RPC):
 - VC validity period checks
 - VC hash integrity against on-chain anchor TX calldata (who sent the anchor is not checked)
 - ERC-8004 agent existence on Base IdentityRegistry
 - Anchor TX existence on Base L2 (`verifyDIDAnchor`; does not bind the TX to a DID)
 
-> Full offline verification including on-chain public key resolution is planned for Protocol v1.0.
-> The current version provides partial offline verification with clear documentation of what requires the API.
+> The current version verifies part of a credential without the API and says which part needs it.
 
 ## AAE verdict records: use moltrust-verify (Python)
 

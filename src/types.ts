@@ -7,8 +7,11 @@ export interface VerifiableCredential {
   validFrom?: string;
   /** End of validity, VCDM v2. Takes precedence over expirationDate. */
   validUntil?: string;
-  /** Start of validity, VCDM v1. Read if validFrom is absent. */
-  issuanceDate?: string;
+  /**
+   * Start of validity, VCDM v1. Read if validFrom is absent. Typed as in 1.2.0;
+   * a VCDM v2 credential carries validFrom and may not have it at runtime.
+   */
+  issuanceDate: string;
   /** End of validity, VCDM v1. Read if validUntil is absent. */
   expirationDate?: string;
   credentialSubject: Record<string, any>;
