@@ -11,13 +11,18 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}([Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?([Zz]|
  * Milliseconds since epoch, or NaN (every comparison false) if unreadable.
  * Only ISO 8601 is read. A time without a zone is UTC: Date.parse would take
  * the host's local time, and the verdict would differ from host to host.
+ * A day that does not exist is unreadable: Date.parse turns February 31 into
+ * March 3.
  */
 function readDate(value: unknown): number {
   if (typeof value !== 'string') return NaN;
   const match = ISO_DATE.exec(value);
   if (!match) return NaN;
   const iso = value.replace(' ', 'T').toUpperCase();
-  return Date.parse(match[1] && !match[2] ? `${iso}Z` : iso);
+  const ms = Date.parse(match[1] && !match[2] ? `${iso}Z` : iso);
+  if (Number.isNaN(ms)) return NaN;
+  const day = iso.slice(0, 10);
+  return new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day ? ms : NaN;
 }
 
 /**
@@ -242,8 +247,8 @@ export function extractERC8004AgentId(vc: VerifiableCredential): number | null {
  * Up to 1.1.0 any mined TX gave hashAnchored: true (DID-anchor fallback),
  * and computeVCHash ignored nested fields.
  *
- * What CANNOT be verified offline (Protocol v0.5 limitation):
- * - Ed25519 signature (public key not on-chain)
+ * What this function does not verify:
+ * - Ed25519 signature (see verifyCredentialWithKey)
  * - Revocation status (not on-chain)
  * - Trust score (behavioral data, by design not on-chain)
  */
@@ -262,10 +267,10 @@ export async function verifyCredential(
   // 2. JWS presence check
   const jwsPresent = !!(vc.proof?.jws && vc.proof.jws.length > 0);
 
-  // 3. Signature verification — Fall C: public key not on-chain
+  // 3. Signature: not checked here, see verifyCredentialWithKey
   const signatureVerified = null;
   limitations.push(
-    'Ed25519 public key not on-chain in Protocol v0.5 — signature verification requires MolTrust API (/vc/verify-binding)'
+    'Signature not checked by verifyCredential — use verifyCredentialWithKey with the anchor TX of the DID key, or the MolTrust API (POST /credentials/verify)'
   );
 
   // 4. Hash anchor check (if TX hash provided). Only a mined TX whose calldata

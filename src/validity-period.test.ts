@@ -67,6 +67,26 @@ const cases: [string, VerifiableCredential, boolean, boolean][] = [
   ['end as a year only', credential(V2, { validFrom: PAST, validUntil: '2099' }), true, false],
   ['end as a number', credential(V2, { validFrom: PAST, validUntil: Date.now() + DAY }), true, false],
   ['validUntil null does not fall back', credential(V2, { validFrom: PAST, validUntil: null, expirationDate: FUTURE }), true, false],
+  // Date.parse turns February 31 into March 3. A day that does not exist is unreadable.
+  ['end on February 31', credential(V2, { validFrom: PAST, validUntil: '2099-02-31T00:00:00Z' }), true, false],
+  ['end on February 30, date only', credential(V2, { validFrom: PAST, validUntil: '2099-02-30' }), true, false],
+  ['end on April 31 with an offset', credential(V2, { validFrom: PAST, validUntil: '2099-04-31T12:00:00+02:00' }), true, false],
+  ['v1, end on February 29 outside a leap year', credential(V1, { issuanceDate: PAST, expirationDate: '2099-02-29T00:00:00Z' }), true, false],
+  ['start on February 29 outside a leap year', credential(V2, { validFrom: '2025-02-29T00:00:00Z', validUntil: FUTURE }), false, false],
+  ['v1, start on February 31', credential(V1, { issuanceDate: '2025-02-31T00:00:00Z' }), false, false],
+  ['start and end on February 29 of a leap year', credential(V2, { validFrom: '2024-02-29T00:00:00Z', validUntil: '2096-02-29' }), false, true],
+  ['end on the last of the month, next day in UTC', credential(V2, { validFrom: PAST, validUntil: '2099-02-28T23:30:00-05:00' }), false, true],
+  // valid needs start <= now < end, so an end before the start is never valid.
+  ['end before start, now between them', credential(V2, { validFrom: FUTURE, validUntil: PAST }), true, false],
+  ['end before start, both past', credential(V2, { validFrom: PAST, validUntil: LONG_PAST }), true, false],
+  ['end before start, both future', credential(V2, { validFrom: at(9 * DAY), validUntil: FUTURE }), false, false],
+  ['validFrom in the past wins over issuanceDate', credential(V2, { issuanceDate: FUTURE, validFrom: PAST }), false, true],
+  ['validUntil in the future wins over expirationDate', credential(V2, { issuanceDate: PAST, expirationDate: PAST, validUntil: FUTURE }), false, true],
+  ['validFrom null does not fall back', credential(V2, { validFrom: null, issuanceDate: PAST }), false, false],
+  ['v2, validFrom empty', credential(V2, { validFrom: '', validUntil: FUTURE }), false, false],
+  ['start as a number', credential(V2, { validFrom: Date.now() - DAY }), false, false],
+  ['v1, expirationDate null', credential(V1, { issuanceDate: PAST, expirationDate: null }), true, false],
+  ['v1, expirationDate empty', credential(V1, { issuanceDate: PAST, expirationDate: '' }), true, false],
 ];
 
 describe('validity period (VCDM v2 names, v1 fallback)', () => {
@@ -82,4 +102,21 @@ describe('validity period (VCDM v2 names, v1 fallback)', () => {
       assert.strictEqual(signed.checks.notExpired, valid);
     });
   }
+
+  test('the start is inclusive, the end exclusive', async (t) => {
+    const now = Date.parse('2026-06-15T12:00:00Z');
+    t.mock.timers.enable({ apis: ['Date'], now });
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const valid = async (from: number, until: number) =>
+      (await verifier.verifyCredential(credential(V2, { validFrom: iso(from), validUntil: iso(until) }))).valid;
+    assert.strictEqual(await valid(now, now + 1), true);
+    assert.strictEqual(await valid(now + 1, now + 2), false);
+    assert.strictEqual(await valid(now - 1, now), false);
+    assert.strictEqual(verifier.isExpired(credential(V2, { validFrom: iso(now - 1), validUntil: iso(now) })), true);
+  });
+
+  test('the limitation names both ways to check the signature', async () => {
+    const { limitations } = await verifier.verifyCredential(credential(V2, { validFrom: PAST }));
+    assert.ok(limitations.some((l) => l.includes('verifyCredentialWithKey') && l.includes('/credentials/verify')));
+  });
 });

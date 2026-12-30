@@ -48,7 +48,7 @@ export class MolTrustVerifier {
 
   /**
    * Verify an IPR output provenance via Merkle proof + on-chain root.
-   * Fully offline — only needs Base L2 RPC.
+   * No MolTrust API needed, only a Base L2 RPC.
    */
   async verifyOutput(options: VerifyOutputOptions): Promise<VerifyOutputResult> {
     return verifyOutput(options, this.client);

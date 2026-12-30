@@ -65,7 +65,7 @@ verifier.extractDID(vc);     // 'did:moltrust:...'
 ## Honest limitations (Protocol v0.5)
 
 An agent's Ed25519 public key is on Base only if MolTrust has anchored it there.
-`verifyCredential` does not check a signature; use the MolTrust API (`/vc/verify-binding`) for that.
+`verifyCredential` does not check a signature; use the MolTrust API (`POST /credentials/verify`) for that.
 `verifyCredentialWithKey` checks it without the API when the key is anchored and the issuer is the subject.
 
 What works without the MolTrust API (the chain checks read Base over RPC):
